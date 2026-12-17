@@ -1,0 +1,112 @@
+:root {
+--tausta: #eef2f0; --pinta: #ffffff; --teksti: #17231f; --himmea: #55645e;
+--viiva: #d3dcd8; --virhe: #a3261b;
+--v0: #0b6e4f; --v1: #9a4208; --v2: #3b4fb0; --paalla: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+:root {
+--tausta: #121816; --pinta: #1c2421; --teksti: #e9efec; --himmea: #a3b1ab;
+--viiva: #35413c; --virhe: #ff9d92;
+--v0: #5fd3a7; --v1: #f5a66b; --v2: #a3b3ff; --paalla: #121816;
+}
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+margin: 0; background: var(--tausta); color: var(--teksti);
+font: 17px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 560px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 24px; margin: 0 0 16px; }
+h2 { font-size: 21px; margin: 0; overflow-wrap: anywhere; }
+.lapsi { background: var(--pinta); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
+li.muokkaus { display: block; padding-bottom: 16px; }
+.ylarivi { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.ylarivi > div:first-child { min-width: 0; }
+.saldo { text-align: right; color: var(--vari); white-space: nowrap; }
+.saldo b { display: block; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.pieni { font-size: 14px; color: var(--himmea); }
+ul { list-style: none; margin: 12px 0 0; padding: 0; }
+li { display: flex; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--viiva); }
+.tehtava {
+flex: 1 1 55%; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 60px;
+padding: 8px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.ruutu {
+flex: none; width: 32px; height: 32px; border: 2px solid var(--himmea); border-radius: 10px;
+display: grid; place-items: center;
+}
+.ruutu svg { width: 20px; height: 20px; opacity: 0; stroke: var(--paalla); }
+.tehtava[aria-checked="true"] .ruutu { background: var(--vari); border-color: var(--vari); }
+.tehtava[aria-checked="true"] .ruutu svg { opacity: 1; }
+.tehtava[aria-checked="true"] .nimi { color: var(--himmea); text-decoration: line-through; }
+.kuvaus { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.kuvaus span { display: block; }
+.hinta { flex: none; font-weight: 650; color: var(--vari); font-variant-numeric: tabular-nums; }
+.nappi {
+min-height: 44px; padding: 8px 16px; border-radius: 10px; border: 1px solid var(--viiva);
+background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer;
+}
+.nappi.vahva { background: var(--v0); border-color: var(--v0); color: var(--paalla); width: 100%; }
+.nappi.pikku { margin-left: 8px; padding: 0; width: 44px; flex: none; font-size: 20px; }
+.nappi.poista { color: var(--virhe); }
+.nappi:disabled { opacity: .5; }
+.nappi.varaa { margin-left: 12px; flex: none; }
+.tyot { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 12px 44px; }
+.tyot .nappi { font-size: 15px; padding: 8px 12px; }
+.palkki { height: 12px; border-radius: 6px; background: var(--viiva); margin-top: 12px; overflow: hidden; }
+.palkki div { height: 100%; background: var(--v0); }
+.yli .palkki div { background: var(--virhe); }
+.yli .saldo { color: var(--virhe); }
+.kuvapari { flex-basis: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 12px; }
+figure { margin: 0; }
+figure img { display: block; width: 100%; border-radius: 10px; background: var(--viiva); }
+.tyo { flex: 1 1 55%; min-width: 0; padding: 12px 0; overflow-wrap: anywhere; }
+.tyo span { display: block; }
+#kamera { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.tehtava:disabled { cursor: default; opacity: .7; }
+:focus-visible { outline: 3px solid var(--v2); outline-offset: 2px; }
+.tyhja { color: var(--himmea); margin: 12px 0 0; }
+.alarivi { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+form { display: grid; gap: 12px; margin-top: 12px; }
+label { display: grid; gap: 4px; font-size: 15px; font-weight: 600; min-width: 0; }
+input, select {
+width: 100%; min-height: 46px; padding: 8px 12px; border: 1px solid var(--himmea); border-radius: 10px;
+background: var(--pinta); color: inherit; font: inherit; font-size: 17px; font-weight: 400;
+}
+.pari { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; }
+.pari.puolet { grid-template-columns: 1fr 1fr; }
+input[type=time] { -webkit-appearance: none; appearance: none; min-width: 0; text-align: left; }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { font-size: 15px; font-weight: 600; padding: 0; margin-bottom: 4px; }
+.paivat { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.paivat label { position: relative; display: block; }
+.paivat input { position: absolute; inset: 0; min-height: 0; height: 100%; padding: 0; margin: 0; opacity: 0; cursor: pointer; }
+.paivat span {
+display: grid; place-items: center; min-height: 46px; border: 1px solid var(--himmea); border-radius: 10px; font-size: 16px;
+}
+.paivat input:checked + span { background: var(--v0); border-color: var(--v0); color: var(--paalla); }
+.paivat input:focus-visible + span { outline: 3px solid var(--v2); outline-offset: 2px; }
+#viesti {
+position: sticky; top: 8px; z-index: 1; background: var(--pinta); border: 2px solid var(--virhe);
+color: var(--virhe); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; font-weight: 600;
+}
+table { width: 100%; border-collapse: collapse; margin-top: 16px; font-variant-numeric: tabular-nums; }
+th, td { padding: 8px 0 8px 8px; text-align: right; border-top: 1px solid var(--viiva); vertical-align: top; }
+th:first-child, td:first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere; }
+th { font-size: 14px; color: var(--himmea); border-top: 0; }
+td:not(:first-child) { white-space: nowrap; }
+tr.summa td { font-weight: 700; border-top: 2px solid var(--teksti); }
+tr.loppu td { font-size: 21px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 12px 0 0; }
+dt { color: var(--himmea); }
+dd { margin: 0; }
+@media print {
+@page { margin: 20mm; }
+:root {
+--tausta: #fff; --pinta: #fff; --teksti: #000; --himmea: #444; --viiva: #bbb;
+}
+.alarivi, #otsikko, #viesti, #kamera { display: none !important; }
+main { max-width: none; padding: 0; }
+.lapsi { padding: 0; }
+}
