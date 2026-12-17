@@ -30,7 +30,7 @@ let avoin = null; // auki oleva lomake: tehtävän id, 'maksu:' + lapsen nimi ta
 let laskelma = null; // auki oleva palkkalaskelma
 let kuvalista = null; // auki oleva kuvasivu
 const summa = sentit => (sentit / 100).toFixed(2).replace('.', ',');
-const euroa = sentit => summa(sentit) + ' €';
+const euroa = sentit => summa(sentit) + '\u00a0€'; // sitova väli: € ei jää yksin riville
 // Käyttäjän kirjoittama teksti lisätään aina tekstinä, ei HTML:nä.
 function el(tagi, ominaisuudet, ...sisalto) {
 const e = Object.assign(document.createElement(tagi), ominaisuudet);
@@ -202,11 +202,122 @@ async function avaaLaskelma(lapsi, viikkojaSitten) {
 const uusi = await pyyda('haePalkkalaskelma', lapsi, viikkojaSitten);
 if (uusi) { laskelma = uusi; piirra(); window.scrollTo(0, 0); }
 }
+const tieto = (nimi, arvo) => [el('dt', { textContent: nimi }), el('dd', { textContent: arvo })];
+const ylarivi = (otsikko, alaotsikko, luku, selite) => el('div', { className: 'ylarivi' },
+el('div', {}, el('h2', { textContent: otsikko }), el('span', { className: 'pieni', textContent: alaotsikko })),
+el('div', { className: 'saldo' }, el('b', { textContent: luku }), el('span', { className: 'pieni', textContent: selite })));
+// Kaikki ansaitut palkat alusta asti ja se, mihin ne ovat menneet.
+function tuloKortti(p) {
+const t = p.kokonaistulot;
+const k = el('section', { className: 'lapsi lisa' },
+ylarivi('Kokonaistulot', pvm(t.alkaen) + ' alkaen', euroa(t.ansaittu), 'ansaittu'),
+el('dl', { className: 'summat' },
+...tieto('Maksettu rahana', euroa(t.maksettu)),
+...tieto('Sijoitettu', euroa(t.sijoitettu)),
+...tieto('Maksamatta', euroa(t.ansaittu - t.maksettu - t.sijoitettu))));
+k.style.setProperty('--vari', 'var(--v0)');
+return k;
+}
+// Sijoitukseen liittyvä kutsu palauttaa uuden laskelman. Päänäkymä haetaan, kun sinne palataan.
+async function muutaSijoitusta(toiminto, ...parametrit) {
+const uusi = await pyyda(toiminto, ...parametrit);
+if (uusi) { laskelma = uusi; avoin = null; piirra(); }
+}
+function sijoitusLomake(maksamatta) {
+const maara = el('input', { inputMode: 'decimal', required: true, autocomplete: 'off', placeholder: '1,00' });
+const tulos = el('p', { className: 'tulos', role: 'status' });
+const vahvista = nappi('Sijoita', 'vahva');
+const laske = () => {
+const teksti = maara.value.trim().replace(',', '.');
+const oma = /^\d{1,3}(\.\d{1,2})?$/.test(teksti) ? Math.round(teksti * 100) : 0;
+const liikaa = oma > maksamatta;
+vahvista.disabled = !oma || liikaa;
+tulos.textContent = liikaa ? 'Voit sijoittaa enintään ' + euroa(maksamatta) + '.'
+: oma ? 'Sinä ' + euroa(oma) + ' + Iskä ' + euroa(oma) + ' = ' + euroa(2 * oma) + ' sijoituksiin. Rahana maksettavaa jää ' + euroa(maksamatta - oma) + '.'
+: 'Voit sijoittaa enintään ' + euroa(maksamatta) + '. Iskä tuplaa summan.';
+};
+maara.oninput = laske;
+laske();
+return laheta(el('form', {},
+el('label', {}, 'Kuinka paljon sijoitat? (€)', maara), tulos, vahvista,
+nappi('Peruuta', '', () => avaa(null))),
+() => muutaSijoitusta('sijoita', maara.value));
+}
+function arvoLomake(p) {
+const arvo = el('input', { inputMode: 'decimal', required: true, autocomplete: 'off' });
+return laheta(el('form', {},
+el('label', {}, 'Salkun arvo Nordnetissä nyt (€)', arvo),
+el('span', { className: 'pieni', textContent: 'Merkitse siirretyt rahat ensin siirretyiksi, jotta tuotto lasketaan oikein.' }),
+nappi('Tallenna arvo', '')),
+() => muutaSijoitusta('tallennaSalkunArvo', p.lapsi, arvo.value));
+}
+// Palkki ja luvut erottavat oman rahan, isän tuplauksen ja salkun oikean tuoton.
+function sijoitusKortti(p) {
+const s = p.sijoitukset, maksamatta = p.kokonaistulot.ansaittu - p.kokonaistulot.maksettu - p.kokonaistulot.sijoitettu;
+const lapsi = !tiedot.vanhempi;
+const k = el('section', { className: 'lapsi lisa' },
+ylarivi('Sijoitukset', s.arvoPaiva ? 'arvo päivitetty ' + pvm(s.arvoPaiva) : s.oma ? 'Iskä sijoittaa rahat Nordnetiin' : 'Iskä tuplaa sijoitetun summan',
+euroa(s.arvo), 'arvo nyt'));
+k.style.setProperty('--vari', 'var(--v2)');
+if (s.oma) {
+const osat = [['oma', s.oma], ['isan', s.isan], ['tuotto', Math.max(0, s.tuotto || 0)]].filter(o => o[1]);
+k.append(
+el('div', { className: 'palkki osat' }, ...osat.map(([luokka, maara]) => {
+const osa = el('div', { className: luokka });
+osa.style.flexGrow = maara;
+return osa;
+})),
+el('dl', { className: 'summat' },
+...tieto(lapsi ? 'Itse sijoitit' : 'Lapsi sijoitti', euroa(s.oma)),
+...tieto('Iskä tuplasi', '+' + euroa(s.isan)),
+...(s.tuotto === null ? [] : tieto('Tuotto Nordnetissä', (s.tuotto < 0 ? '−' : '+') + euroa(Math.abs(s.tuotto))))),
+el('p', { className: 'tulos', textContent: 'Jokainen ' + (lapsi ? 'sijoittamasi' : 'lapsen sijoittama') + ' euro on nyt ' + euroa(Math.round(100 * s.arvo / s.oma)) + '.' }));
+k.querySelectorAll('dt').forEach((dt, i) => dt.className = ['oma', 'isan', 'tuotto'][i]);
+// 5 % on esimerkki, ei lupaus. Tarkoitus on näyttää, mitä aika tekee.
+if (s.arvo > 0) k.append(el('p', { className: 'pieni', textContent:
+'Esimerkki: jos arvo kasvaisi 5 % vuodessa, siitä tulisi 10 vuodessa ' + euroa(Math.round(s.arvo * 1.05 ** 10)) + '. Arvo voi myös laskea.' }));
+} else if (lapsi) {
+k.append(el('p', { className: 'tulos', textContent: 'Kun sijoitat 1,00 €, Iskä lisää toisen euron. Sijoituksissasi on heti 2,00 €.' }));
+} else k.append(el('p', { className: 'tyhja', textContent: 'Ei vielä sijoituksia.' }));
+if (s.odottaa.length) {
+k.append(el('ul', {}, ...s.odottaa.map(o => {
+const peru = nappi('Peru', '', () => { peru.disabled = true; muutaSijoitusta('peruSijoitus', o.id).then(() => peru.disabled = false); });
+peru.setAttribute('aria-label', 'Peru sijoitus ' + euroa(o.oma));
+return el('li', {}, el('div', { className: 'tyo' },
+el('span', { textContent: euroa(o.oma) + ' + ' + euroa(o.isan) }),
+el('span', { className: 'pieni', textContent: 'odottaa siirtoa Nordnetiin' })), peru);
+})));
+}
+if (lapsi && avoin === 'sijoita') k.append(sijoitusLomake(maksamatta));
+else if (lapsi) {
+const n = nappi('Sijoita', 'vahva', () => avaa('sijoita'));
+n.disabled = maksamatta <= 0;
+k.append(el('div', { className: 'alarivi' }, n),
+...(n.disabled ? [el('p', { className: 'pieni', textContent: 'Voit sijoittaa, kun sinulla on maksamatonta palkkaa.' })] : []));
+} else if (s.siirretty) k.append(arvoLomake(p));
+return k;
+}
+// Isän lista: mitä Nordnetiin pitää siirtää. Merkintä koskee vain listalla näkyviä sijoituksia.
+function siirtoKortti() {
+const rivit = tiedot.lapset.filter(l => l.siirtamatta && l.siirtamatta.length).map(l => {
+const oma = l.siirtamatta.reduce((yht, s) => yht + s.oma, 0);
+const isan = l.siirtamatta.reduce((yht, s) => yht + s.isan, 0);
+const n = nappi('Siirretty', '', () => { n.disabled = true; tee('merkitseSiirretyksi', l.siirtamatta.map(s => s.id)); });
+n.setAttribute('aria-label', 'Siirretty Nordnetiin: ' + l.nimi);
+return el('li', {}, el('div', { className: 'tyo' },
+el('span', { textContent: l.nimi + ' ' + euroa(oma + isan) }),
+el('span', { className: 'pieni', textContent: 'lapsen ' + euroa(oma) + ' + Iskän ' + euroa(isan) })), n);
+});
+if (!rivit.length) return [];
+return [el('section', { className: 'lapsi' },
+el('h2', { textContent: 'Siirrä Nordnetiin' }),
+el('span', { className: 'pieni', textContent: 'Paina Siirretty, kun olet siirtänyt rahat lapsen salkkuun.' }),
+el('ul', {}, ...rivit))];
+}
 function laskelmaKortti(p) {
 const provisio = p.provisiot.reduce((yht, r) => yht + r.hinta * r.kerrat, 0);
 const palkka = p.pohja + provisio;
 const rivi = (luokka, ...solut) => el('tr', { className: luokka }, ...solut.map(s => el('td', { textContent: s })));
-const tieto = (nimi, arvo) => [el('dt', { textContent: nimi }), el('dd', { textContent: arvo })];
 const taulukko = el('table', {},
 el('thead', {}, el('tr', {}, ...['Palkkalaji', 'Kerrat', 'à €', 'Yhteensä €'].map(t => el('th', { textContent: t })))),
 el('tbody', {},
@@ -215,7 +326,8 @@ rivi('', 'Pohjapalkka', '1', summa(p.pohja), summa(p.pohja)),
 rivi('summa', 'Viikon palkka', '', '', summa(palkka)),
 ...(p.edellinen ? [rivi('', 'Aiemmilta viikoilta maksamatta', '', '', summa(p.edellinen))] : []),
 ...(p.maksettu ? [rivi('', 'Maksettu viikon aikana', '', '', summa(-p.maksettu))] : []),
-rivi('summa loppu', 'Maksettavaa', '', '', summa(p.edellinen + palkka - p.maksettu))));
+...(p.sijoitettu ? [rivi('', 'Sijoitettu viikon aikana', '', '', summa(-p.sijoitettu))] : []),
+rivi('summa loppu', 'Maksettavaa', '', '', summa(p.edellinen + palkka - p.maksettu - p.sijoitettu))));
 const siirry = (teksti, n, pois) => {
 const n1 = nappi(teksti, '', () => avaaLaskelma(p.lapsi, n));
 n1.disabled = pois;
@@ -232,8 +344,7 @@ taulukko,
 el('div', { className: 'alarivi' },
 nappi('Tulosta', '', () => window.print()),
 siirry('Edellinen viikko', p.viikkojaSitten + 1, !p.aiempia),
-siirry('Seuraava viikko', p.viikkojaSitten - 1, !p.viikkojaSitten),
-nappi('Takaisin', '', () => { laskelma = null; piirra(); })));
+siirry('Seuraava viikko', p.viikkojaSitten - 1, !p.viikkojaSitten)));
 }
 // Yhteisessä tehtävässä vanhempi valitsee, kenelle palkkio kuuluu.
 function tekijaValinta(t) {
@@ -451,20 +562,55 @@ k.append(napit);
 }
 return k;
 }
+// Hakee uusimmat tiedot siihen näkymään, joka on auki.
+async function paivita() {
+const n = $('paivita');
+n.disabled = true;
+n.textContent = 'Haetaan…';
+let ok = await kutsu('avaaSovellus');
+if (ok && laskelma) {
+const uusi = await pyyda('haePalkkalaskelma', laskelma.lapsi, laskelma.viikkojaSitten);
+if (uusi && laskelma) laskelma = uusi;
+ok = !!uusi;
+} else if (ok && kuvalista) {
+const uusi = await pyyda('haeKuvalista', kuvalista.lapsi);
+if (uusi && kuvalista) kuvalista = uusi;
+ok = !!uusi;
+}
+if (ok) {
+// Toinen vanhempi on voinut muuttaa palkkoja, joten lomake tehdään uudelleen.
+const vanha = $('asetukset').querySelector('form');
+if (vanha) vanha.remove();
+piirra();
+}
+n.textContent = ok ? 'Päivitetty ✓' : 'Päivitä';
+n.disabled = false;
+if (ok) setTimeout(() => { if (!n.disabled) n.textContent = 'Päivitä'; }, 2000);
+}
+// Nappi lisätään tässä, jotta se tulee molempiin osoitteisiin.
+const ylapalkki = el('header', { id: 'ylapalkki' });
+$('otsikko').replaceWith(ylapalkki);
+const otsikko = el('h1', { id: 'otsikko', textContent: 'Perheen palkanlaskenta' });
+ylapalkki.append(otsikko, el('button', { id: 'paivita', type: 'button', className: 'nappi', textContent: 'Päivitä', onclick: paivita }));
 function piirra() {
+if (!tiedot) return;
 piirretty = tilat();
 const fokus = document.activeElement && document.activeElement.id;
 $('otsikko').textContent = tiedot.vanhempi ? 'Perheen palkanlaskenta' : 'Hei ' + tiedot.nimi + '!';
 $('lisays').hidden = $('asetukset').hidden = !tiedot.vanhempi || !!laskelma || !!kuvalista;
 if (kuvalista) { $('lista').replaceChildren(kuvaKortti(kuvalista)); return; }
-if (laskelma) { $('lista').replaceChildren(laskelmaKortti(laskelma)); return; }
-$('lista').replaceChildren(...(tiedot.vanhempi && tiedot.budjetti !== null ? [budjettiKortti()] : []),
+if (laskelma) {
+const takaisin = nappi('Takaisin', 'takaisin', () => { laskelma = null; avoin = null; piirra(); window.scrollTo(0, 0); kutsu('haeTiedot'); });
+$('lista').replaceChildren(takaisin, tuloKortti(laskelma), sijoitusKortti(laskelma), laskelmaKortti(laskelma));
+return;
+}
+$('lista').replaceChildren(...(tiedot.vanhempi ? siirtoKortti() : []),
+...(tiedot.vanhempi && tiedot.budjetti !== null ? [budjettiKortti()] : []),
 ...tiedot.lapset.map(kortti), ...(tiedot.yhteiset.length ? [yhteisetKortti()] : []));
 if (fokus && $(fokus)) $(fokus).focus({ preventScroll: true });
-if (tiedot.vanhempi && !$('lisays').querySelector('form')) {
-$('lisays').append(tehtavaLomake(null));
-$('asetukset').append(asetusLomake());
-}
+if (!tiedot.vanhempi) return;
+if (!$('lisays').querySelector('form')) $('lisays').append(tehtavaLomake(null));
+if (!$('asetukset').querySelector('form')) $('asetukset').append(asetusLomake());
 }
 // Kun sivulle palataan, näytetään muiden tekemät merkinnät ja uusi päivä.
 document.addEventListener('visibilitychange', () => {
