@@ -17,7 +17,9 @@ margin: 0; background: var(--tausta); color: var(--teksti);
 font: 17px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 main { max-width: 560px; margin: 0 auto; padding: 20px 16px 48px; }
-h1 { font-size: 24px; margin: 0 0 16px; }
+#ylapalkki { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+#paivita { flex: none; background: var(--pinta); }
+h1 { font-size: 24px; margin: 0; min-width: 0; }
 h2 { font-size: 21px; margin: 0; overflow-wrap: anywhere; }
 .lapsi { background: var(--pinta); border-radius: 16px; padding: 16px; margin-bottom: 16px; }
 li.muokkaus { display: block; padding-bottom: 16px; }
@@ -58,6 +60,20 @@ background: none; color: inherit; font: inherit; font-weight: 600; cursor: point
 .palkki div { height: 100%; background: var(--v0); }
 .yli .palkki div { background: var(--virhe); }
 .yli .saldo { color: var(--virhe); }
+.osat { display: flex; gap: 2px; }
+.osat div { flex: 0 1 0; }
+.osat .isan { background: var(--v2); }
+.osat .tuotto { background: var(--v1); }
+.summat { grid-template-columns: 1fr auto; font-variant-numeric: tabular-nums; }
+.summat dd { font-weight: 650; text-align: right; }
+dt.oma::before, dt.isan::before, dt.tuotto::before {
+content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 8px; background: var(--v0);
+}
+dt.isan::before { background: var(--v2); }
+dt.tuotto::before { background: var(--v1); }
+.tulos { margin: 12px 0 0; font-weight: 600; }
+form .tulos { margin: 0; }
+.takaisin { background: var(--pinta); margin-bottom: 16px; }
 .kuvapari { flex-basis: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 12px; }
 figure { margin: 0; }
 figure img { display: block; width: 100%; border-radius: 10px; background: var(--viiva); }
@@ -106,7 +122,7 @@ dd { margin: 0; }
 :root {
 --tausta: #fff; --pinta: #fff; --teksti: #000; --himmea: #444; --viiva: #bbb;
 }
-.alarivi, #otsikko, #viesti, #kamera { display: none !important; }
+.alarivi, .lisa, .takaisin, #ylapalkki, #viesti, #kamera { display: none !important; }
 main { max-width: none; padding: 0; }
 .lapsi { padding: 0; }
 }
