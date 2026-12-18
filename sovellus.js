@@ -66,7 +66,31 @@ piirra();
 }
 return !!uudet;
 }
-async function vaihda(t, tekija) {
+// Kysyy vahvistuksen ponnahdusikkunassa. Esc ja ikkunan sulkeminen tarkoittavat peruutusta.
+function vahvista(otsikko, teksti, hyvaksy, luokka) {
+return new Promise(valmis => {
+const ikkuna = el('dialog', {});
+const kylla = nappi(hyvaksy, luokka, () => ikkuna.close('kylla'));
+// Nappi herää hetken päästä, jottei vahingossa tehty kaksoisnapautus hyväksy muutosta.
+kylla.disabled = true;
+setTimeout(() => kylla.disabled = false, 400);
+ikkuna.append(el('h2', { id: 'kysymys', textContent: otsikko }), el('p', { textContent: teksti }),
+el('div', { className: 'alarivi' }, nappi('Peruuta', '', () => ikkuna.close()), kylla));
+ikkuna.setAttribute('aria-labelledby', 'kysymys');
+ikkuna.onclose = () => { ikkuna.remove(); valmis(ikkuna.returnValue === 'kylla'); };
+document.body.append(ikkuna);
+ikkuna.showModal();
+});
+}
+async function vaihda(vanha, tekija) {
+const tehdyksi = !vanha.tehty;
+const kuka = tiedot.vanhempi ? tekija + ': ' : '';
+if (!await vahvista(tehdyksi ? 'Merkitäänkö tehdyksi?' : 'Poistetaanko merkintä?',
+kuka + vanha.nimi + ', ' + (tehdyksi ? '+' + euroa(vanha.hinta) : '−' + euroa(vanha.ansio)),
+tehdyksi ? 'Kyllä, tehty' : 'Poista merkintä', tehdyksi ? 'vahva' : 'poista')) { piirra(); return; }
+// Lista on voinut päivittyä ikkunan ollessa auki, joten tehtävä haetaan uudelleen.
+const t = [...tiedot.lapset.flatMap(l => l.tehtavat), ...tiedot.yhteiset].find(x => x.id === vanha.id);
+if (!t || t.tehty === tehdyksi) { piirra(); return; }
 const lapsi = tiedot.lapset.find(l => l.nimi === tekija);
 // Näytetään muutos heti ja haetaan oikea tila, jos tallennus epäonnistuu.
 if (!t.tehty) t.ansio = t.hinta;
@@ -161,19 +185,27 @@ function asetusLomake() {
 const kentta = arvo => el('input', { inputMode: 'decimal', autocomplete: 'off', value: arvo });
 const pohjat = tiedot.pohjapalkat.map(p => ({ nimi: p.nimi, kentta: kentta(summa(p.summa)) }));
 pohjat.forEach(p => p.kentta.required = true);
+const voimaan = valikko([['', 'Ensi viikosta alkaen'], ['heti', 'Jo tältä viikolta alkaen']]);
+const viikko = el('span', { className: 'pieni' });
+const naytaViikko = () => viikko.textContent = 'Tämän viikon pohjapalkat nyt: ' +
+tiedot.pohjapalkat.map(p => p.nimi + ' ' + euroa(p.viikolla)).join(', ') + '.';
+naytaViikko();
 const budjetti = kentta(tiedot.budjetti === null ? '' : summa(tiedot.budjetti));
 const tila = el('span', { className: 'pieni', role: 'status' });
 return laheta(el('form', {},
 ...pohjat.map(p => el('label', {}, 'Pohjapalkka, ' + p.nimi + ' (€ / viikko)', p.kentta)),
-el('span', { className: 'pieni', textContent: 'Uusi pohjapalkka tulee voimaan ensi viikolla.' }),
+el('label', {}, 'Pohjapalkat voimaan', voimaan), viikko,
 el('label', {}, 'Koko viikon budjetti (€)', budjetti),
 el('span', { className: 'pieni', textContent: 'Kaikkien lasten pohjapalkat ja provisiot yhteensä. Jätä tyhjäksi, jos budjettia ei ole.' }),
 nappi('Tallenna', ''), tila), async () => {
 tila.textContent = '';
 const ok = await kutsu('tallennaAsetukset', {
 pohjapalkat: pohjat.map(p => ({ nimi: p.nimi, summa: p.kentta.value })), budjetti: budjetti.value,
+heti: !!voimaan.value,
 });
 if (!ok) return;
+voimaan.value = '';
+naytaViikko();
 const pohjaYht = tiedot.pohjapalkat.reduce((yht, p) => yht + p.summa, 0);
 tila.textContent = 'Tallennettu.' + (tiedot.budjetti !== null && pohjaYht > tiedot.budjetti
 ? ' Huomaa: pelkät pohjapalkat (' + euroa(pohjaYht) + ') ylittävät budjetin.' : '');
